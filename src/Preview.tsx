@@ -29,7 +29,7 @@ export default function Preview({project,onError}:{project:Project;onError:()=>v
   const boundary=boundaryPoints(project)
   const terrainGeometry=boundary?new THREE.ShapeGeometry(shapeOf(boundary.map(p=>({x:p.x-project.width/2,y:p.y-project.length/2})))):new THREE.PlaneGeometry(project.width,project.length)
   const terrain=new THREE.Mesh(terrainGeometry,new THREE.MeshStandardMaterial({color:0xc6d8bd}))
-  const custom:THREE.Mesh<THREE.ExtrudeGeometry,THREE.MeshStandardMaterial>[]=[]
+  const custom:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]=[]
   terrain.rotation.x=-Math.PI/2
   terrain.receiveShadow=true
   scene.add(terrain)
@@ -39,11 +39,19 @@ export default function Preview({project,onError}:{project:Project;onError:()=>v
    group.position.set(o.x-project.width/2,0,o.y-project.length/2)
    group.rotation.y=-o.rotation*Math.PI/180
    if(o.outline){
-    const geometry=new THREE.ExtrudeGeometry(shapeOf(o.outline.map(p=>({x:p.x*o.width,y:p.y*o.length}))),{depth:o.height,bevelEnabled:false})
+    const wallHeight=o.roof==='chapel'?o.height*.76:o.height
+    const geometry=new THREE.ExtrudeGeometry(shapeOf(o.outline.map(p=>({x:p.x*o.width,y:p.y*o.length}))),{depth:wallHeight,bevelEnabled:false})
     const material=new THREE.MeshStandardMaterial({color:o.color,roughness:o.material==='Polished'?.26:.86,metalness:o.material==='Metal'?.65:0})
     const mesh=new THREE.Mesh(geometry,material)
     mesh.rotation.x=-Math.PI/2;mesh.castShadow=true;mesh.receiveShadow=true
     group.add(mesh);scene.add(group);custom.push(mesh)
+    if(o.roof==='chapel'){
+     const roofHeight=o.height-wallHeight
+     const roof=new THREE.Mesh(new THREE.ConeGeometry(.53,roofHeight,48),new THREE.MeshStandardMaterial({color:'#663849'}))
+     roof.scale.set(o.width,1,o.length)
+     roof.position.y=wallHeight+roofHeight/2
+     roof.castShadow=true;group.add(roof);custom.push(roof)
+    }
     continue
    }
    const add=(shape:string,color:string,x:number,y:number,z:number,w:number,h:number,d:number)=>{
@@ -60,8 +68,18 @@ export default function Preview({project,onError}:{project:Project;onError:()=>v
    }else{
     add('box',color,0,h/2,0,w,h,d)
     if(o.category==='Buildings'){
-     add('box','#4f3442',0,h,w*0,w*1.05,Math.max(.1,h*.06),d*1.05)
-     add('box','#d9e6df',0,h*.54,d*.502,w*.7,h*.21,.02)
+     const roofHeight=Math.max(.1,h*.06)
+     add('box','#4f3442',0,h,0,w*1.05,roofHeight,d*1.05)
+     if(o.roof==='gymnasium'){
+      add('box','#657d85',0,h+roofHeight,0,w*.94,roofHeight,d*1.02)
+      add('box','#748a91',0,h+roofHeight*1.8,0,w*.76,roofHeight,d*1.02)
+     }
+     const floors=o.floors??1
+     for(let floor=0;floor<floors;floor++){
+      const level=h*(floor+.55)/floors
+      add('box','#b7d1d3',0,level,d*.502,w*.72,h*.23/floors,.03)
+      add('box','#b7d1d3',w*.502,level,0,.03,h*.23/floors,d*.72)
+     }
     }
    }
   }

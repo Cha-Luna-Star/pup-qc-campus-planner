@@ -108,6 +108,7 @@ function Footprint({o,scale,conflict}:{o:CampusObject;scale:number;conflict:bool
  const w=o.width*scale,h=o.length*scale,stroke=conflict?'#ef4444':o.accessible?'#1b9178':'#293b38'
  return <>
  {o.outline?<Line points={o.outline.flatMap(v=>[v.x*w,v.y*h])} closed fill={o.color} stroke={stroke} strokeWidth={conflict?3:1}/>:['Tree','Plant'].includes(o.name)?<Circle radius={Math.min(w,h)/2} fill={o.color} stroke={stroke} strokeWidth={conflict?3:1}/>:<Rect x={-w/2} y={-h/2} width={w} height={h} cornerRadius={o.category==='Landscaping'?4:1} fill={o.color} stroke={stroke} strokeWidth={conflict?3:1}/>}
+ {o.roof==='gymnasium'&&<Line points={[-w*.36,0,w*.36,0]} stroke="#ffffff85" strokeWidth={1} listening={false}/>}
  {!o.outline&&o.category==='Buildings'&&<Rect x={-w*.39} y={-h*.36} width={w*.78} height={h*.72} stroke="#ffffff65" listening={false}/>}
  {w>47&&h>12&&<Text x={-w/2+3} y={-6} width={w-6} height={13} align="center" text={o.name} fontSize={11} fill="white" wrap="none" ellipsis listening={false}/>}
  </>

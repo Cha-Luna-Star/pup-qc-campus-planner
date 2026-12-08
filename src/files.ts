@@ -15,6 +15,8 @@ export function parseProject(raw:string):Project{
  for(const o of p.objects){
   if(!o||!text(o.id)||seen.has(o.id)||!text(o.name)||!Object.hasOwn(catalog,o.category)||!/^#[\da-f]{6}$/i.test(o.color)||!text(o.material)||![o.x,o.y,o.rotation,o.layer].every(finite)||![o.width,o.length,o.height].every(v=>finite(v)&&v>=.01&&v<=10000)||![o.hidden,o.locked,o.accessible].every(v=>typeof v==='boolean')||(o.group!==undefined&&!text(o.group))) throw Error('A campus object contains invalid or duplicate data.')
   if(o.outline!==undefined&&!validPolygon(o.outline,-.5,.5,o.width,o.length))throw Error('Invalid object footprint.')
+  if(o.floors!==undefined&&(!Number.isInteger(o.floors)||o.floors<1||o.floors>30))throw Error('Invalid floor count.')
+  if(o.roof!==undefined&&o.roof!=='gymnasium'&&o.roof!=='chapel')throw Error('Invalid roof type.')
   seen.add(o.id)
  }
  const now=new Date().toISOString()

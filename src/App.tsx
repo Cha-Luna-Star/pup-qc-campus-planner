@@ -144,6 +144,7 @@ export default function App(){
      <fieldset disabled={object.locked||active.length!==1}>
      <label className="ui-field"><span>Name</span><input key={object.id+object.name} defaultValue={object.name} maxLength={120} onBlur={e=>{const name=e.target.value.trim();if(name&&name!==object.name)update({name});else e.target.value=object.name}}/></label>
      <div className="pair">{dimension('X ('+unitName+')','x',object)}{dimension('Y ('+unitName+')','y',object)}{dimension('Width ('+unitName+')','width',object)}{dimension('Length ('+unitName+')','length',object)}{dimension('Height ('+unitName+')','height',object)}<NumberField label="Rotation (°)" value={object.rotation} change={rotation=>update({rotation})}/></div>
+     {object.floors!==undefined&&<NumberField label="Floors" min={1} max={30} step={1} value={object.floors} change={floors=>update({floors:Math.round(floors)})}/>}
      <div className="pair"><label className="ui-field"><span>Color</span><input type="color" value={object.color} onChange={e=>update({color:e.target.value})}/></label><label className="ui-field"><span>Material</span><select value={object.material} onChange={e=>update({material:e.target.value})}>{['Matte','Polished','Metal'].map(m=><option key={m}>{m}</option>)}</select></label></div>
      <p className="muted">Footprint {(footprintArea(object)*unit*unit).toFixed(2)} {unitName}²</p>
      </fieldset>

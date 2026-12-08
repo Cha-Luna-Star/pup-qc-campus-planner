@@ -1,6 +1,6 @@
 import {area,polygonOverlap,type Point} from './geometry'
 export const catalog = {
- Buildings: ['Academic building','Administration office','Classroom','Library','Canteen','Restroom','Covered court','Student lounge','Laboratory','Multipurpose hall'],
+ Buildings: ['Gymnasium','Rizal Hall','Academic building','Psychology building','Computer lab','AVR','Office building 1','Office building 2','Administration office','Classroom','Library','Canteen','Restroom','Covered court','Student lounge','Laboratory','Multipurpose hall'],
  Furniture: ['Bench','Table','Chair','Picnic table','Waiting shed','Outdoor seating'],
  Landscaping: ['Tree','Plant','Garden','Grass area','Planter'],
  Infrastructure: ['Road','Pathway','Parking space','Bicycle rack','Fence','Gate','Streetlight','Trash bin','Accessibility ramp','Stairs'],
@@ -8,7 +8,7 @@ export const catalog = {
 export type Category = keyof typeof catalog
 export const palette: Record<Category,string> = { Buildings:'#923b50', Furniture:'#a56b32', Landscaping:'#55936c', Infrastructure:'#648094' }
 export interface CampusObject {
- id:string; name:string; category:Category; x:number; y:number; width:number; length:number; height:number; rotation:number; color:string; material:string; layer:number; locked:boolean; hidden:boolean; accessible:boolean; group?:string; outline?:Point[]
+ id:string; name:string; category:Category; x:number; y:number; width:number; length:number; height:number; rotation:number; color:string; material:string; layer:number; locked:boolean; hidden:boolean; accessible:boolean; group?:string; outline?:Point[]; floors?:number; roof?:'gymnasium'|'chapel'
 }
 export interface Project {
  id:string; name:string; created:string; modified:string; width:number; length:number; objects:CampusObject[];
@@ -19,10 +19,24 @@ export function makeProject(name='Untitled campus'):Project {
  const date=new Date().toISOString()
  return {id:crypto.randomUUID(),name,created:date,modified:date,width:100,length:75,objects:[]}
 }
+const roundOutline=Array.from({length:48},(_,i)=>{
+ const angle=i*Math.PI/24
+ return {x:Math.cos(angle)/2,y:Math.sin(angle)/2}
+})
+const campusPresets:Record<string,Partial<CampusObject>>={
+ 'Gymnasium':{width:28,length:18,height:9,color:'#536f77',roof:'gymnasium'},
+ 'Rizal Hall':{width:11,length:11,height:4,color:'#a76b49',outline:roundOutline,roof:'chapel'},
+ 'Academic building':{width:20,length:12,height:7,floors:2},
+ 'Psychology building':{width:16,length:11,height:10.5,floors:3,color:'#755884'},
+ 'Computer lab':{width:10,length:8,height:3.5,color:'#4b7385'},
+ 'AVR':{width:12,length:9,height:4,color:'#76565d'},
+ 'Office building 1':{width:12,length:8,height:3.5,color:'#88704d'},
+ 'Office building 2':{width:12,length:8,height:3.5,color:'#8b745b'},
+}
 export function makeObject(category:Category,name:string,x:number,y:number):CampusObject {
  const sizes={Buildings:[14,10,7],Furniture:[2,1,1],Landscaping:[4,4,name==='Tree'?6:0.5],Infrastructure:[8,3,0.2]}
  const [width,length,height]=sizes[category]
- return {id:crypto.randomUUID(),name,category,x,y,width,length,height,rotation:0,color:palette[category],material:'Matte',layer:0,locked:false,hidden:false,accessible:name==='Accessibility ramp'}
+ return {id:crypto.randomUUID(),name,category,x,y,width,length,height,rotation:0,color:palette[category],material:'Matte',layer:0,locked:false,hidden:false,accessible:name==='Accessibility ramp',...(category==='Buildings'&&Object.hasOwn(campusPresets,name)?campusPresets[name]:{})}
 }
 export function sample():Project {
  const project={...makeProject('Courtyard campus concept'),width:120,length:92}
