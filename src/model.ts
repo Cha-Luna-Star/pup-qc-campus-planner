@@ -23,16 +23,34 @@ export function makeObject(category:Category,name:string,x:number,y:number):Camp
  return {id:crypto.randomUUID(),name,category,x,y,width,length,height,rotation:0,color:palette[category],material:'Matte',layer:0,locked:false,hidden:false,accessible:name==='Accessibility ramp'}
 }
 export function sample():Project {
- const p=makeProject('Concept campus')
- p.objects=[
- makeObject('Buildings','Academic building',26,23),makeObject('Buildings','Library',65,22),
- {...makeObject('Infrastructure','Pathway',48,38),width:66,length:3,accessible:true},
- {...makeObject('Landscaping','Garden',51,54),width:22,length:12},
- makeObject('Buildings','Covered court',77,54),makeObject('Furniture','Bench',38,47),
- ...[21,30,66,72].map(x=>makeObject('Landscaping','Tree',x,46))]
- return p
-}
-export function corners(o:CampusObject){
+ const project={...makeProject('Courtyard campus concept'),width:120,length:92}
+ function feature(category:Category,name:string,x:number,y:number,width:number,length:number,height:number,details:Partial<CampusObject>={}){
+  return {...makeObject(category,name,x,y),width,length,height,...details}
+ }
+ project.objects=[
+  feature('Infrastructure','Entrance drive',16,71,6,38,.12,{color:'#5b686f'}),
+  feature('Infrastructure','Main gate',16,91,8,2,3),
+  feature('Infrastructure','Arrival plaza',39.25,80,24.5,15,.12,{color:'#b39773',accessible:true}),
+  feature('Infrastructure','Entrance crossing',23,80,8,3,.1,{accessible:true}),
+  feature('Buildings','Administration office',38,62,18,12,5),
+  feature('Buildings','Academic building',39,22,30,19,11),
+  feature('Buildings','Library',85,22,24,17,8),
+  feature('Buildings','Laboratory',103,47,18,15,8),
+  feature('Buildings','Covered court',91,73,27,16,8,{color:'#536f77'}),
+  feature('Buildings','Canteen',64,73,16,11,4,{color:'#a76b49'}),
+  feature('Infrastructure','North walkway',61,35,80,4,.12,{accessible:true}),
+  feature('Infrastructure','Courtyard walk',67,60,23,4,.12,{accessible:true}),
+  feature('Infrastructure','West walkway',53.5,62.5,4,51,.12,{accessible:true}),
+  feature('Infrastructure','East walkway',80.5,49.5,4,25,.12,{accessible:true}),
+  feature('Landscaping','Central lawn',67,47,21,15,.12,{color:'#70a06d'}),
+  feature('Landscaping','Rain garden',31,46,17,10,.2,{color:'#4f8864'}),
+  feature('Furniture','Waiting shed',33,89,6,2,2.6),
+  feature('Furniture','Bench',57.5,56,3,1,.9),
+  feature('Furniture','Bench',76,56,3,1,.9),
+  ...[[21,26],[29,10],[76,10],[99,29],[25,56],[45,51],[72,64],[107,66],[107,79],[65,87],[75,87],[87,87]].map(([x,y])=>feature('Landscaping','Tree',x,y,3.5,3.5,5)),
+ ]
+ return project
+}export function corners(o:CampusObject){
  const r=o.rotation*Math.PI/180
  return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>({x:o.x+a*o.width/2*Math.cos(r)-b*o.length/2*Math.sin(r),y:o.y+a*o.width/2*Math.sin(r)+b*o.length/2*Math.cos(r)}))
 }

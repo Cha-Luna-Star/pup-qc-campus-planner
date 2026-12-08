@@ -13,7 +13,7 @@ Run `npm run build` for TypeScript checks and a production bundle in `dist/`. Ru
 
 ## Edit a layout
 
-- Choose **New** for a blank rectangular site or start from the concept project. Click a library card to add it at the site center, or drag it to a specific location.
+- Choose **New** to start with a blank rectangular site or the fictional courtyard concept. Click a library card to add it at the site center, or drag it to a specific location.
 - Select an object to move, resize or rotate it. Shift-click to select multiple objects. Use the inspector for measurements, alignment, grouping, access markers, layer order and visibility.
 - Use the canvas tools to pan, measure, draw a rectangular building, draw a straight pathway or define a rectangular boundary. Use **Settings** to change grid spacing, units and background opacity, position or scale. Uploaded backgrounds use meters per pixel.
 - Switch to **3D View** to orbit, zoom and pan around the same layout. Building and landscaping models are procedural and use the dimensions from the inspector. 3D requires browser WebGL.

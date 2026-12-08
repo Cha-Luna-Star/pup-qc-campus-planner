@@ -1,9 +1,10 @@
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ButtonHTMLAttributes} from 'react'
 import {Box,Building2,ChevronLeft,ChevronRight,Copy,Download,FolderOpen,Grid2X2,Hand,Layers,Leaf,Maximize,Minus,Moon,MousePointer2,Plus,Redo2,Ruler,Save,Search,Settings2,Sofa,Sun,Undo2,Upload,Waypoints,X} from 'lucide-react'
-import {catalog,makeObject,makeProject,palette,type CampusObject,type Category,type Project} from './model'
+import {catalog,makeObject,makeProject,palette,sample,type CampusObject,type Category,type Project} from './model'
 import {projects,useEditor} from './store'
 import {Plan,type Mode} from './Plan'
 import {download,exportProject,parseProject,summary} from './files'
+const conceptPreview=sample()
 const Preview=lazy(()=>import('./Preview'))
 const icons={Buildings:Building2,Furniture:Sofa,Landscaping:Leaf,Infrastructure:Waypoints}
 const categories=Object.keys(catalog) as Category[]
@@ -21,7 +22,7 @@ export default function App(){
  const [query,setQuery]=useState(''),[category,setCategory]=useState<Category|'All'>('All'),[grid,setGrid]=useState(true),[step,setStep]=useState(2),[unit,setUnit]=useState(1)
  const [dark,setDark]=useState(()=>{try{return localStorage.getItem('planner-theme')==='dark'}catch{return false}})
  const [left,setLeft]=useState(true),[right,setRight]=useState(true),[leftWidth,setLeftWidth]=useState(258),[rightWidth,setRightWidth]=useState(278)
- const [panel,setPanel]=useState<'projects'|'settings'|'statistics'|'compare'|null>(null)
+ const [panel,setPanel]=useState<'new'|'projects'|'settings'|'statistics'|'compare'|null>(null)
  const [saved,setSaved]=useState<Project[]>([]),[compare,setCompare]=useState('')
  const [inspector,setInspector]=useState('properties'),[exportType,setExportType]=useState('json')
  const clipboard=useRef<CampusObject[]>([]),importInput=useRef<HTMLInputElement>(null),backgroundInput=useRef<HTMLInputElement>(null),dialog=useRef<HTMLDialogElement>(null)
@@ -91,7 +92,7 @@ export default function App(){
    <div className="brand-actions"><Button aria-label="Toggle color theme" title="Toggle color theme" onClick={()=>setDark(!dark)}>{dark?<Sun size={17}/>:<Moon size={17}/>}</Button><Button aria-label="Settings" title="Settings" onClick={()=>launch('settings')}><Settings2 size={17}/></Button></div>
   </header>
   <nav className="toolbar" aria-label="Project toolbar">
-   <Button tone="positive" onClick={()=>{open(makeProject());setZoom(1);setTool('select')}}><Plus size={16}/> New</Button>
+   <Button tone="positive" onClick={()=>launch('new')}><Plus size={16}/> New</Button>
    <Button onClick={()=>launch('projects')}><FolderOpen size={16}/> Open</Button>
    <Button tone="positive" onClick={save}><Save size={16}/> Save</Button>
    <span className="separator"/>
@@ -160,7 +161,13 @@ export default function App(){
   <input hidden ref={importInput} type="file" accept=".json,application/json" onChange={async e=>{const input=e.currentTarget,file=input.files?.[0];input.value='';if(file)try{if(file.size>25_000_000)throw Error('Project file exceeds 25 MB.');const p=parseProject(await file.text());open(p);setZoom(1);setTool('select')}catch(error){setStatus(error instanceof Error?error.message:'Could not import project.')}}}/>
   <input hidden ref={backgroundInput} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const input=e.currentTarget,f=input.files?.[0];input.value='';if(!f)return;if(f.size>10_000_000||!['image/png','image/jpeg','image/webp'].includes(f.type)){setStatus('Choose a PNG, JPEG or WebP image under 10 MB.');return}const r=new FileReader();r.onerror=()=>setStatus('Could not read the background image.');r.onload=()=>{const src=String(r.result),img=new Image();img.onload=()=>edit(p=>({...p,background:{src,x:0,y:0,opacity:.65,scale:p.width/img.width}}));img.onerror=()=>setStatus('Could not decode the background image.');img.src=src};r.readAsDataURL(f)}}/>
   <dialog ref={dialog} className="ui-dialog modal" onCancel={()=>setPanel(null)} aria-labelledby="dialog-title">
-   <div className="dialog-head"><h2 id="dialog-title">{{projects:'Local projects',settings:'Campus settings',statistics:'Campus statistics',compare:'Compare layouts'}[panel??'projects']}</h2><Button aria-label="Close dialog" onClick={()=>setPanel(null)}><X size={17}/></Button></div>
+   <div className="dialog-head"><h2 id="dialog-title">{{new:'New project',projects:'Local projects',settings:'Campus settings',statistics:'Campus statistics',compare:'Compare layouts'}[panel??'projects']}</h2><Button aria-label="Close dialog" onClick={()=>setPanel(null)}><X size={17}/></Button></div>
+   {panel==='new'&&<div className="dialog-content">
+    <Button tone="positive" onClick={()=>{open(makeProject());setZoom(1);setTool('select');setPanel(null)}}>Blank campus</Button>
+    <Thumbnail project={conceptPreview}/>
+    <p className="muted">A fictional campus with an entrance plaza, connected walks and buildings around a central lawn.</p>
+    <Button tone="positive" onClick={()=>{open(sample());setZoom(1);setTool('select');setPanel(null)}}>Use courtyard concept</Button>
+   </div>}
    {panel==='settings'&&<div className="dialog-content">
     <div className="pair"><NumberField label="Campus width (m)" min={1} value={project.width} change={width=>edit(p=>({...p,width}))}/><NumberField label="Campus length (m)" min={1} value={project.length} change={length=>edit(p=>({...p,length}))}/><NumberField label="Grid interval (m)" min={.25} max={100} value={step} change={setStep}/><label className="ui-field"><span>Display units</span><select value={unit} onChange={e=>setUnit(+e.target.value)}><option value={1}>Meters</option><option value={3.280839895}>Feet</option></select></label></div>
     <h3>Map background</h3><p className="muted">Upload a map, satellite image or blueprint you have permission to use. Adjust the scale in meters per image pixel.</p>
