@@ -1,0 +1,67 @@
+import {useEffect,useRef} from 'react'
+import * as THREE from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import type {Project} from './model'
+export default function Preview({project,onError}:{project:Project;onError:()=>void}){
+ const host=useRef<HTMLDivElement>(null)
+ useEffect(()=>{
+  let renderer:THREE.WebGLRenderer
+  try{renderer=new THREE.WebGLRenderer({antialias:true})}catch{onError();return}
+  const container=host.current!,scene=new THREE.Scene()
+  scene.background=new THREE.Color('#dde8e3')
+  const camera=new THREE.PerspectiveCamera(45,1,.1,Math.max(project.width,project.length)*12)
+  camera.position.set(project.width*.8,Math.max(project.width,project.length)*.85,project.length*.9)
+  const controls=new OrbitControls(camera,renderer.domElement)
+  controls.update()
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2))
+  renderer.shadowMap.enabled=true
+  container.append(renderer.domElement)
+  scene.add(new THREE.HemisphereLight(0xffffff,0x657269,2.1))
+  const sun=new THREE.DirectionalLight(0xffeee3,2.5)
+  sun.position.set(-project.width,project.width,project.length)
+  sun.castShadow=true
+  const reach=Math.max(project.width,project.length)
+  Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,far:reach*5})
+  sun.shadow.mapSize.set(1024,1024)
+  scene.add(sun)
+  const terrain=new THREE.Mesh(new THREE.PlaneGeometry(project.width,project.length),new THREE.MeshStandardMaterial({color:0xc6d8bd}))
+  terrain.rotation.x=-Math.PI/2
+  terrain.receiveShadow=true
+  scene.add(terrain)
+  const objects=new Map<string,{geometry:THREE.BufferGeometry;material:THREE.MeshStandardMaterial;positions:THREE.Matrix4[]}>()
+  for(const o of project.objects.filter(item=>!item.hidden)){
+   const group=new THREE.Group()
+   group.position.set(o.x-project.width/2,0,o.y-project.length/2)
+   group.rotation.y=-o.rotation*Math.PI/180
+   const add=(shape:string,color:string,x:number,y:number,z:number,w:number,h:number,d:number)=>{
+    const key=JSON.stringify([shape,color,o.material])
+    if(!objects.has(key)) objects.set(key,{geometry:shape==='sphere'?new THREE.SphereGeometry(.5,12,8):shape==='cylinder'?new THREE.CylinderGeometry(.5,.5,1,10):new THREE.BoxGeometry(1,1,1),material:new THREE.MeshStandardMaterial({color,roughness:o.material==='Polished'?.26:.86,metalness:o.material==='Metal'?.65:0}),positions:[]})
+    const part=new THREE.Object3D();part.position.set(x,y,z);part.scale.set(w,h,d);group.add(part);part.updateWorldMatrix(true,false);objects.get(key)!.positions.push(part.matrixWorld.clone())
+   }
+   const {width:w,length:d,height:h,color}=o
+   if(o.name==='Tree'||o.name==='Plant'){
+    add('cylinder','#725743',0,h*.27,0,w*.17,h*.54,d*.17);add('sphere',color,0,h*.67,0,w,h*.66,d)
+   }else if(o.category==='Furniture'&&o.name!=='Waiting shed'){
+    add('box',color,0,h*.82,0,w,h*.18,d)
+    for(const x of [-.38,.38])for(const z of [-.32,.32])add('box','#655344',w*x,h*.38,d*z,w*.09,h*.77,d*.12)
+   }else{
+    add('box',color,0,h/2,0,w,h,d)
+    if(o.category==='Buildings'){
+     add('box','#4f3442',0,h,w*0,w*1.05,Math.max(.1,h*.06),d*1.05)
+     add('box','#d9e6df',0,h*.54,d*.502,w*.7,h*.21,.02)
+    }
+   }
+  }
+  for(const {geometry,material,positions} of objects.values()){
+   const mesh=new THREE.InstancedMesh(geometry,material,positions.length)
+   positions.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))
+   mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh)
+  }
+  const render=()=>renderer.render(scene,camera)
+  controls.addEventListener('change',render)
+  const observer=new ResizeObserver(()=>{const w=Math.max(container.clientWidth,1),h=Math.max(container.clientHeight,1);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();render()})
+  observer.observe(container)
+  return()=>{observer.disconnect();controls.dispose();for(const value of objects.values()){value.geometry.dispose();value.material.dispose()}terrain.geometry.dispose();terrain.material.dispose();sun.shadow.dispose();renderer.dispose();renderer.domElement.remove()}
+ },[project,onError])
+ return <div className="canvas" ref={host}/>
+}
