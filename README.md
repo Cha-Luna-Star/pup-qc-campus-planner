@@ -15,7 +15,7 @@ Run `npm run build` for TypeScript checks and a production bundle in `dist/`. Ru
 
 - Choose **New** to start with a blank rectangular site or the fictional courtyard concept. Click a library card to add it at the site center, or drag it to a specific location.
 - Select an object to move, resize or rotate it. Shift-click to select multiple objects. Use the inspector for measurements, alignment, grouping, access markers, layer order and visibility.
-- Use the canvas tools to pan, measure, draw a rectangular building, draw a straight pathway or define a rectangular boundary. Use **Settings** to change grid spacing, units and background opacity, position or scale. Uploaded backgrounds use meters per pixel.
+- Use the canvas tools to pan, measure, draw a building footprint, draw a pathway with turns or outline the campus boundary. Click or tap to add vertices, then choose **Finish drawing**. Use **Undo point** to correct the outline before finishing. Pathways start 2 meters wide. Use **Settings** to change grid spacing, units and background opacity, position or scale. Uploaded backgrounds use meters per pixel.
 - Switch to **3D View** to orbit, zoom and pan around the same layout. Building and landscaping models are procedural and use the dimensions from the inspector. 3D requires browser WebGL.
 - A red outline indicates overlapping oriented footprints. Statistics estimate occupied area using a sampled union clipped to the boundary. Small footprints can fall between samples.
 - **Open** manages local projects. **Compare layouts** shows side-by-side statistics. **Export** offers JSON backups and overhead SVG, PNG and PDF snapshots. Use **Import** to restore a JSON backup.

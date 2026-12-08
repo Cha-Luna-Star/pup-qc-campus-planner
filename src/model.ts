@@ -1,3 +1,4 @@
+import {area,polygonOverlap,type Point} from './geometry'
 export const catalog = {
  Buildings: ['Academic building','Administration office','Classroom','Library','Canteen','Restroom','Covered court','Student lounge','Laboratory','Multipurpose hall'],
  Furniture: ['Bench','Table','Chair','Picnic table','Waiting shed','Outdoor seating'],
@@ -7,10 +8,11 @@ export const catalog = {
 export type Category = keyof typeof catalog
 export const palette: Record<Category,string> = { Buildings:'#923b50', Furniture:'#a56b32', Landscaping:'#55936c', Infrastructure:'#648094' }
 export interface CampusObject {
- id:string; name:string; category:Category; x:number; y:number; width:number; length:number; height:number; rotation:number; color:string; material:string; layer:number; locked:boolean; hidden:boolean; accessible:boolean; group?:string
+ id:string; name:string; category:Category; x:number; y:number; width:number; length:number; height:number; rotation:number; color:string; material:string; layer:number; locked:boolean; hidden:boolean; accessible:boolean; group?:string; outline?:Point[]
 }
 export interface Project {
  id:string; name:string; created:string; modified:string; width:number; length:number; objects:CampusObject[];
+ boundary?:Point[]
  background?:{src:string;x:number;y:number;scale:number;opacity:number}
 }
 export function makeProject(name='Untitled campus'):Project {
@@ -50,12 +52,19 @@ export function sample():Project {
   ...[[21,26],[29,10],[76,10],[99,29],[25,56],[45,51],[72,64],[107,66],[107,79],[65,87],[75,87],[87,87]].map(([x,y])=>feature('Landscaping','Tree',x,y,3.5,3.5,5)),
  ]
  return project
-}export function corners(o:CampusObject){
+}export function footprintArea(o:CampusObject){
+ return o.width*o.length*(o.outline?area(o.outline):1)
+}
+export function boundaryPoints(p:Project){
+ return p.boundary?.map(v=>({x:v.x*p.width,y:v.y*p.length}))
+}
+export function corners(o:CampusObject){
  const r=o.rotation*Math.PI/180
- return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>({x:o.x+a*o.width/2*Math.cos(r)-b*o.length/2*Math.sin(r),y:o.y+a*o.width/2*Math.sin(r)+b*o.length/2*Math.cos(r)}))
+ return (o.outline??[{x:-.5,y:-.5},{x:.5,y:-.5},{x:.5,y:.5},{x:-.5,y:.5}]).map(({x,y})=>({x:o.x+x*o.width*Math.cos(r)-y*o.length*Math.sin(r),y:o.y+x*o.width*Math.sin(r)+y*o.length*Math.cos(r)}))
 }
 export function overlaps(a:CampusObject,b:CampusObject){
  const polygons=[corners(a),corners(b)]
+ if(a.outline||b.outline)return polygonOverlap(polygons[0],polygons[1])
  for(const poly of polygons) for(let i=0;i<2;i++){
   const axis={x:poly[i+1].y-poly[i].y,y:poly[i].x-poly[i+1].x}
   const [p,q]=polygons.map(points=>points.map(v=>v.x*axis.x+v.y*axis.y))

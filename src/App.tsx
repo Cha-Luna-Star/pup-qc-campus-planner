@@ -1,8 +1,9 @@
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ButtonHTMLAttributes} from 'react'
 import {Box,Building2,ChevronLeft,ChevronRight,Copy,Download,FolderOpen,Grid2X2,Hand,Layers,Leaf,Maximize,Minus,Moon,MousePointer2,Plus,Redo2,Ruler,Save,Search,Settings2,Sofa,Sun,Undo2,Upload,Waypoints,X} from 'lucide-react'
-import {catalog,makeObject,makeProject,palette,sample,type CampusObject,type Category,type Project} from './model'
+import {boundaryPoints,catalog,corners,footprintArea,makeObject,makeProject,palette,sample,type CampusObject,type Category,type Project} from './model'
 import {projects,useEditor} from './store'
 import {Plan,type Mode} from './Plan'
+import {area as polygonArea,contains} from './geometry'
 import {download,exportProject,parseProject,summary} from './files'
 const conceptPreview=sample()
 const Preview=lazy(()=>import('./Preview'))
@@ -120,8 +121,8 @@ export default function App(){
     <div className="workspace-head"><div><strong>Campus workspace</strong><span className="ui-badge unofficial">Unofficial layout</span></div><Button aria-label="Toggle fullscreen" title="Toggle fullscreen" onClick={()=>{const operation=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();operation.catch(()=>setStatus('Fullscreen is unavailable.'))}}><Maximize size={16}/></Button></div>
     <div className="workspace-body">
      {view==='2D'?<Plan zoom={zoom} mode={mode} grid={grid} step={step} unit={unit} onDrop={place}/>:<Suspense fallback={<p className="loading">Loading 3D preview…</p>}><Preview project={project} onError={fallback}/></Suspense>}
-     {view==='2D'&&<div className="tools">{([{id:'select',icon:MousePointer2,label:'Select (V)'},{id:'pan',icon:Hand,label:'Pan (H)'},{id:'measure',icon:Ruler,label:'Measure (M)'},{id:'building',icon:Building2,label:'Draw building'},{id:'path',icon:Waypoints,label:'Draw pathway'},{id:'boundary',icon:Maximize,label:'Draw rectangular boundary'}] as const).map(({id,icon:Icon,label})=><Button key={id} aria-label={label} title={label} aria-pressed={mode===id} onClick={()=>setTool(id)}><Icon size={17}/></Button>)}</div>}
-     {view==='2D'&&<div className="canvas-note">{mode==='select'?'Drag objects from the library or click to add.':mode==='pan'?'Drag the canvas to pan.':'Click two points on the canvas.'}</div>}
+     {view==='2D'&&<div className="tools">{([{id:'select',icon:MousePointer2,label:'Select (V)'},{id:'pan',icon:Hand,label:'Pan (H)'},{id:'measure',icon:Ruler,label:'Measure (M)'},{id:'building',icon:Building2,label:'Draw building'},{id:'path',icon:Waypoints,label:'Draw pathway'},{id:'boundary',icon:Maximize,label:'Draw campus boundary'}] as const).map(({id,icon:Icon,label})=><Button key={id} aria-label={label} title={label} aria-pressed={mode===id} onClick={()=>setTool(id)}><Icon size={17}/></Button>)}</div>}
+     {view==='2D'&&<div className="canvas-note">{mode==='select'?'Drag objects from the library or click to add.':mode==='pan'?'Drag the canvas to pan.':mode==='measure'?'Click two points on the canvas.':'Click to add vertices, then choose Finish drawing.'}</div>}
      {view==='3D'&&<div className="canvas-note">Drag to orbit · Scroll to zoom · Right-drag to pan</div>}
     </div>
     <footer className="workspace-footer">
@@ -144,7 +145,7 @@ export default function App(){
      <label className="ui-field"><span>Name</span><input key={object.id+object.name} defaultValue={object.name} maxLength={120} onBlur={e=>{const name=e.target.value.trim();if(name&&name!==object.name)update({name});else e.target.value=object.name}}/></label>
      <div className="pair">{dimension('X ('+unitName+')','x',object)}{dimension('Y ('+unitName+')','y',object)}{dimension('Width ('+unitName+')','width',object)}{dimension('Length ('+unitName+')','length',object)}{dimension('Height ('+unitName+')','height',object)}<NumberField label="Rotation (°)" value={object.rotation} change={rotation=>update({rotation})}/></div>
      <div className="pair"><label className="ui-field"><span>Color</span><input type="color" value={object.color} onChange={e=>update({color:e.target.value})}/></label><label className="ui-field"><span>Material</span><select value={object.material} onChange={e=>update({material:e.target.value})}>{['Matte','Polished','Metal'].map(m=><option key={m}>{m}</option>)}</select></label></div>
-     <p className="muted">Footprint {(object.width*object.length*unit*unit).toFixed(2)} {unitName}²</p>
+     <p className="muted">Footprint {(footprintArea(object)*unit*unit).toFixed(2)} {unitName}²</p>
      </fieldset>
      <NumberField label="Layer order" value={object.layer} step={1} change={layer=>update({layer:Math.round(layer)})}/>
      {([{key:'locked',label:'Lock objects'},{key:'hidden',label:'Hide objects'},{key:'accessible',label:'Mark accessible'}] as const).map(({key,label})=><label className="ui-choice" key={key}><input type="checkbox" checked={active.every(o=>o[key])} onChange={e=>update({[key]:e.target.checked})}/>{label}</label>)}
@@ -192,21 +193,25 @@ export default function App(){
 }
 function Thumbnail({project}:{project:Project}){
  return <svg className="thumbnail" role="img" aria-label={project.name+' overhead layout'} viewBox={`0 0 ${project.width} ${project.length}`}>
- <rect width={project.width} height={project.length} fill="#e8eeeb"/>
- {[...project.objects].filter(o=>!o.hidden).sort((a,b)=>a.layer-b.layer).map(o=><rect key={o.id} x={-o.width/2} y={-o.length/2} width={o.width} height={o.length} fill={o.color} stroke="#293b38" strokeWidth=".15" transform={`translate(${o.x} ${o.y}) rotate(${o.rotation})`}/>)}
+ {project.boundary?<polygon points={boundaryPoints(project)!.map(p=>p.x+','+p.y).join(' ')} fill="#e8eeeb"/>:<rect width={project.width} height={project.length} fill="#e8eeeb"/>}
+ {[...project.objects].filter(o=>!o.hidden).sort((a,b)=>a.layer-b.layer).map(o=>o.outline?<polygon key={o.id} points={corners(o).map(p=>p.x+','+p.y).join(' ')} fill={o.color}/>:<rect key={o.id} x={-o.width/2} y={-o.length/2} width={o.width} height={o.length} fill={o.color} stroke="#293b38" strokeWidth=".15" transform={`translate(${o.x} ${o.y}) rotate(${o.rotation})`}/>)}
  </svg>
 }
 function Statistics({project,unit}:{project:Project;unit:number}){
  const maxCells=160,cell=Math.max(project.width,project.length)/maxCells,cols=Math.ceil(project.width/cell),rows=Math.ceil(project.length/cell),occupied=new Uint8Array(cols*rows)
+ const boundary=boundaryPoints(project)
  for(const o of project.objects){
+  const outline=o.outline?corners(o):undefined
   const radius=Math.hypot(o.width,o.length)/2,r=o.rotation*Math.PI/180,c=Math.cos(r),s=Math.sin(r)
   for(let y=Math.max(0,Math.floor((o.y-radius)/cell));y<Math.min(rows,Math.ceil((o.y+radius)/cell));y++)
    for(let x=Math.max(0,Math.floor((o.x-radius)/cell));x<Math.min(cols,Math.ceil((o.x+radius)/cell));x++){
     const dx=Math.min((x+.5)*cell,project.width)-o.x,dy=Math.min((y+.5)*cell,project.length)-o.y
-    if(Math.abs(dx*c+dy*s)<=o.width/2&&Math.abs(dy*c-dx*s)<=o.length/2)occupied[y*cols+x]=1
+    const px=dx+o.x,py=dy+o.y
+    if(boundary&&!contains(boundary,px,py))continue
+    if(outline?contains(outline,px,py):Math.abs(dx*c+dy*s)<=o.width/2&&Math.abs(dy*c-dx*s)<=o.length/2)occupied[y*cols+x]=1
    }
  }
- const total=project.width*project.length,used=Math.min(total,occupied.reduce((sum,value)=>sum+value,0)*cell*cell)
+ const total=project.boundary?polygonArea(project.boundary)*project.width*project.length:project.width*project.length,used=Math.min(total,occupied.reduce((sum,value)=>sum+value,0)*cell*cell)
  const area=(n:number)=>(n*unit*unit).toLocaleString('en-PH',{maximumFractionDigits:1})+(unit===1?' m²':' ft²')
- return <><dl className="stats"><dt>Campus area</dt><dd>{area(total)}</dd><dt>Occupied area (estimate)</dt><dd>{area(used)}</dd><dt>Available area (estimate)</dt><dd>{area(total-used)}</dd><dt>Building footprints</dt><dd>{area(project.objects.filter(o=>o.category==='Buildings').reduce((n,o)=>n+o.width*o.length,0))}</dd><dt>Accessible objects</dt><dd>{project.objects.filter(o=>o.accessible).length}</dd><dt>Total objects</dt><dd>{project.objects.length}</dd></dl><h3>Object summary</h3><dl className="stats">{Object.entries(summary(project.objects)).sort().map(([name,count])=><div key={name}><dt>{name}</dt><dd>{count}</dd></div>)}</dl></>
+ return <><dl className="stats"><dt>Campus area</dt><dd>{area(total)}</dd><dt>Occupied area (estimate)</dt><dd>{area(used)}</dd><dt>Available area (estimate)</dt><dd>{area(total-used)}</dd><dt>Building footprints</dt><dd>{area(project.objects.filter(o=>o.category==='Buildings').reduce((n,o)=>n+footprintArea(o),0))}</dd><dt>Accessible objects</dt><dd>{project.objects.filter(o=>o.accessible).length}</dd><dt>Total objects</dt><dd>{project.objects.length}</dd></dl><h3>Object summary</h3><dl className="stats">{Object.entries(summary(project.objects)).sort().map(([name,count])=><div key={name}><dt>{name}</dt><dd>{count}</dd></div>)}</dl></>
 }

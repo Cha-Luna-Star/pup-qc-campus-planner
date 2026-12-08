@@ -1,7 +1,9 @@
 import {useEffect,useRef} from 'react'
 import * as THREE from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import type {Project} from './model'
+import {boundaryPoints,type Project} from './model'
+import type {Point} from './geometry'
+const shapeOf=(points:Point[])=>new THREE.Shape(points.map(p=>new THREE.Vector2(p.x,-p.y)))
 export default function Preview({project,onError}:{project:Project;onError:()=>void}){
  const host=useRef<HTMLDivElement>(null)
  useEffect(()=>{
@@ -24,7 +26,10 @@ export default function Preview({project,onError}:{project:Project;onError:()=>v
   Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,far:reach*5})
   sun.shadow.mapSize.set(1024,1024)
   scene.add(sun)
-  const terrain=new THREE.Mesh(new THREE.PlaneGeometry(project.width,project.length),new THREE.MeshStandardMaterial({color:0xc6d8bd}))
+  const boundary=boundaryPoints(project)
+  const terrainGeometry=boundary?new THREE.ShapeGeometry(shapeOf(boundary.map(p=>({x:p.x-project.width/2,y:p.y-project.length/2})))):new THREE.PlaneGeometry(project.width,project.length)
+  const terrain=new THREE.Mesh(terrainGeometry,new THREE.MeshStandardMaterial({color:0xc6d8bd}))
+  const custom:THREE.Mesh<THREE.ExtrudeGeometry,THREE.MeshStandardMaterial>[]=[]
   terrain.rotation.x=-Math.PI/2
   terrain.receiveShadow=true
   scene.add(terrain)
@@ -33,6 +38,14 @@ export default function Preview({project,onError}:{project:Project;onError:()=>v
    const group=new THREE.Group()
    group.position.set(o.x-project.width/2,0,o.y-project.length/2)
    group.rotation.y=-o.rotation*Math.PI/180
+   if(o.outline){
+    const geometry=new THREE.ExtrudeGeometry(shapeOf(o.outline.map(p=>({x:p.x*o.width,y:p.y*o.length}))),{depth:o.height,bevelEnabled:false})
+    const material=new THREE.MeshStandardMaterial({color:o.color,roughness:o.material==='Polished'?.26:.86,metalness:o.material==='Metal'?.65:0})
+    const mesh=new THREE.Mesh(geometry,material)
+    mesh.rotation.x=-Math.PI/2;mesh.castShadow=true;mesh.receiveShadow=true
+    group.add(mesh);scene.add(group);custom.push(mesh)
+    continue
+   }
    const add=(shape:string,color:string,x:number,y:number,z:number,w:number,h:number,d:number)=>{
     const key=JSON.stringify([shape,color,o.material])
     if(!objects.has(key)) objects.set(key,{geometry:shape==='sphere'?new THREE.SphereGeometry(.5,12,8):shape==='cylinder'?new THREE.CylinderGeometry(.5,.5,1,10):new THREE.BoxGeometry(1,1,1),material:new THREE.MeshStandardMaterial({color,roughness:o.material==='Polished'?.26:.86,metalness:o.material==='Metal'?.65:0}),positions:[]})
@@ -61,7 +74,7 @@ export default function Preview({project,onError}:{project:Project;onError:()=>v
   controls.addEventListener('change',render)
   const observer=new ResizeObserver(()=>{const w=Math.max(container.clientWidth,1),h=Math.max(container.clientHeight,1);renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();render()})
   observer.observe(container)
-  return()=>{observer.disconnect();controls.dispose();for(const value of objects.values()){value.geometry.dispose();value.material.dispose()}terrain.geometry.dispose();terrain.material.dispose();sun.shadow.dispose();renderer.dispose();renderer.domElement.remove()}
+  return()=>{observer.disconnect();controls.dispose();for(const value of objects.values()){value.geometry.dispose();value.material.dispose()}for(const mesh of custom){mesh.geometry.dispose();mesh.material.dispose()}terrain.geometry.dispose();terrain.material.dispose();sun.shadow.dispose();renderer.dispose();renderer.domElement.remove()}
  },[project,onError])
  return <div className="canvas" ref={host}/>
 }
